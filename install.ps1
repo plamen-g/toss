@@ -11,5 +11,6 @@
     Write-Host 'Downloading toss...'
     Invoke-WebRequest 'https://github.com/plamen-g/toss/releases/latest/download/toss-windows-x86_64.exe' -OutFile $exe -UseBasicParsing
     & $exe --install
+    if ($LASTEXITCODE) { throw "toss couldn't install itself (exit code $LASTEXITCODE)." }
     Write-Host 'toss is installed: find it in the Start menu and the tray.'
 }

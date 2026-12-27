@@ -1,0 +1,30 @@
+# Every push runs the tests on Windows, macOS and Linux, and checks that the Windows build starts.
+name: test
+
+on:
+  push:
+    branches: ["**"] # not tags: release.yml checks those
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, ubuntu-22.04]
+    runs-on: ${{ matrix.os }}
+    steps:
+      # Pinned to commits, as in release.yml.
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+      - uses: dtolnay/rust-toolchain@b725eda525362e7cf34af9a7243cac1e3f01a7ec # stable branch, 2026-10
+        with:
+          toolchain: stable
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+        if: runner.os == 'Windows'
+      - run: tests/windows.ps1 target/release/toss.exe
+        if: runner.os == 'Windows'
+        shell: pwsh

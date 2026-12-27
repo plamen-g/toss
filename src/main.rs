@@ -94,6 +94,8 @@ async fn main() {
     };
     if let Err(e) = res {
         eprintln!("error: {e:#}");
+        #[cfg(windows)]
+        gui::explain(&format!("{e:#}"));
         std::process::exit(1)
     }
 }
@@ -876,7 +878,7 @@ async fn bind(key: SecretKey, alpns: &[&[u8]]) -> Result<Endpoint> {
         .alpns(alpns.iter().map(|a| a.to_vec()).collect())
         .portmapper_config(PortmapperConfig::Disabled) // UPnP probing can trigger firewall prompts
         // shortcut: QUIC's default 1.25 MB stream window caps a transfer (one stream) at 1.25 MB per
-        // round trip, 12.5 MB/s at 100 ms. A bigger window trips noq 1.4's limit of 1024 gaps per
+        // round trip, 12.5 MB/s at 100 ms. A bigger window trips noq's limit of 1024 gaps per
         // stream under load (seen with 2000 small files), so faster long-distance transfers need
         // several streams per transfer instead.
         .bind()

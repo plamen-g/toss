@@ -32,6 +32,9 @@ jobs:
       - run: cargo test --locked
         if: matrix.target != 'x86_64-apple-darwin' # cross-built on an ARM Mac, can't run its tests
       - run: cargo build --release --locked --target ${{ matrix.target }}
+      - run: tests/windows.ps1 target/${{ matrix.target }}/release/toss.exe # a build that can't start stops here
+        if: runner.os == 'Windows'
+        shell: pwsh
       - name: package
         shell: bash
         run: |
