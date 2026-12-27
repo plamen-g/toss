@@ -1,0 +1,3 @@
+# Visual C++'s runtime isn't part of Windows, and toss can't start on a PC without it: build it in.
+[target.'cfg(all(windows, target_env = "msvc"))']
+rustflags = ["-C", "target-feature=+crt-static"]

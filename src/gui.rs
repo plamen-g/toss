@@ -17,6 +17,7 @@ use tokio::{io::AsyncReadExt, sync::oneshot};
 use crate::{Answer, Event, Ui, count, human};
 
 slint::slint! {
+    #[edition = "1.19"]
     import { CheckBox, ListView, Palette } from "std-widgets.slint";
     import "assets/BricolageGrotesque-Bold.ttf"; // the wordmark and page titles; names stay in the system font
 
@@ -390,7 +391,8 @@ slint::slint! {
     component DropZone inherits Rectangle {
         in property <string> text;
         callback clicked;
-        private property <color> dot: touch.has-hover || focus.has-focus ? Theme.accent : Theme.muted.transparentize(0.45);
+        // Solid: Slint 1.19 can paint a shape twice where the areas it repaints overlap, which shows on a see-through one.
+        private property <color> dot: touch.has-hover || focus.has-focus ? Theme.accent : Theme.muted.mix(Theme.bg-top, 55%);
         accessible-role: button;
         accessible-label: root.text;
         accessible-action-default => { root.clicked(); }
@@ -1772,7 +1774,7 @@ pub fn show_on_phone(home: &Path, files: &[PathBuf]) -> Result<()> {
     if crate::lock_listener(home).is_err() {
         return hand_over(home, Some(files), true).context("toss is running without its window");
     }
-    let start = |out_of_job: bool| {
+    let start = |#[allow(unused)] out_of_job: bool| { // only Windows has jobs
         let null = std::process::Stdio::null; // never `toss mcp`'s own input and output, which carry MCP
         let mut cmd = Command::new(std::env::current_exe()?);
         cmd.arg("--phone").args(files).stdin(null()).stdout(null()).stderr(null());
@@ -1836,6 +1838,16 @@ pub fn ask() -> Result<()> {
 
 fn alert(text: &str) {
     rfd::MessageDialog::new().set_title("toss").set_description(text).show();
+}
+
+/// Says in a box what stopped toss, when it has no console to print that to: without one, toss would
+/// just seem to never start.
+#[cfg(windows)]
+pub fn explain(why: &str) {
+    if std::os::windows::io::AsRawHandle::as_raw_handle(&std::io::stderr()).is_null() {
+        let text = format!("{why}\n\nIf this keeps happening, please report it: https://github.com/plamen-g/toss/issues");
+        rfd::MessageDialog::new().set_level(rfd::MessageLevel::Error).set_title("toss stopped").set_description(text).show();
+    }
 }
 
 fn paired(gui: &Gui, name: &str) {
@@ -1914,6 +1926,11 @@ fn hide_console() {
     for which in [-10i32, -11, -12] {
         SetStdHandle(which as u32, std::ptr::null_mut()); // stdin, stdout, stderr
     }
+    // On a thread of its own, as a box on the crashed one would keep running the window behind it.
+    std::panic::set_hook(Box::new(|crash| {
+        let why = crash.to_string();
+        let _ = std::thread::spawn(move || explain(&why)).join();
+    }));
 }
 
 #[cfg(not(windows))]
